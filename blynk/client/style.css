@@ -70,6 +70,13 @@ video { width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s
 .capture-indicator.active { top: 36px; }
 
 /* Screen blink overlay: plays a short dark blink when class "flash" is added */
-.screen-flash { position: fixed; inset: 0; z-index: 200; background: #000; opacity: 0; pointer-events: none; }
+.screen-flash { position: fixed; inset: 0; z-index: 200; background: #fff; opacity: 0; pointer-events: none; }
 .screen-flash.flash { animation: screen-blink 180ms ease-out; }
 @keyframes screen-blink { 0% { opacity: 0; } 10% { opacity: 0.85; } 100% { opacity: 0; } }
+
+/* Settings menu */
+.settings { position: relative; display: inline-flex; }
+.settings-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 120; display: none; flex-direction: column; gap: 8px; min-width: 180px; padding: 12px; border-radius: 12px; background: rgba(20,20,20,0.96); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+.settings-menu.open { display: flex; }
+.settings-label { font-size: 12px; font-weight: 600; color: #8e918f; }
+.op-select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: #1f1f1f; color: #fff; font-size: 13px; cursor: pointer; }
