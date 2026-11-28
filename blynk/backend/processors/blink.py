@@ -15,6 +15,8 @@ from .eye import EyeStateClassifier
 Centre = tuple[float, float]
 FaceCentre = tuple[int, Centre, Centre]
 FaceCentres = dict[int, list[FaceCentre]]
+FaceIds = dict[int, list[int]]
+EyeSample = dict[str, Any]
 Box = tuple[int, int, int, int]
 
 MODEL_PATH = (
@@ -28,6 +30,7 @@ EYE_WINDOW_WIDTH_RATIO = 0.25
 EYE_WINDOW_HEIGHT_RATIO = 0.2
 EYE_PATCH_DIR = Path(__file__).resolve().parent.parent / "logging" / "eye_patches"
 EYE_PATCH_PAD = 0.2
+MIN_WINDOW_SIZE = 100
 BLINK_COLOUR = "blue"
 NO_BLINK_COLOUR = "yellow"
 LOGGER = logging.getLogger(__name__)
@@ -76,6 +79,35 @@ def eye_windows(detection: Any, image_size: tuple[int, int]) -> list[Box]:
     return windows
 
 
+def padded_window(window: Box, image_size: tuple[int, int]) -> Box:
+    x1, y1, x2, y2 = window
+    width, height = image_size
+    x1 = max(0, min(x1, width - 1))
+    y1 = max(0, min(y1, height - 1))
+    x2 = max(x1 + 1, min(x2, width))
+    y2 = max(y1 + 1, min(y2, height))
+    pad_x = int((x2 - x1) * EYE_PATCH_PAD)
+    pad_y = int((y2 - y1) * EYE_PATCH_PAD)
+    left = max(0, x1 - pad_x)
+    top = max(0, y1 - pad_y)
+    right = min(width, x2 + pad_x)
+    bottom = min(height, y2 + pad_y)
+
+    patch_width = min(width, max(right - left, MIN_WINDOW_SIZE))
+    patch_height = min(height, max(bottom - top, MIN_WINDOW_SIZE))
+    if patch_width != right - left or patch_height != bottom - top:
+        centre_x = (left + right) / 2
+        centre_y = (top + bottom) / 2
+        left = int(round(centre_x - patch_width / 2))
+        top = int(round(centre_y - patch_height / 2))
+        left = max(0, min(left, width - patch_width))
+        top = max(0, min(top, height - patch_height))
+        right = left + patch_width
+        bottom = top + patch_height
+
+    return left, top, right, bottom
+
+
 def save_eye_patch(
     image: Image.Image,
     window: Box,
@@ -84,47 +116,43 @@ def save_eye_patch(
     eye_index: int,
     closed: bool,
     probability: float,
-) -> None:
-    x1, y1, x2, y2 = window
-    width, height = image.size
-    patch_width = max(1, x2 - x1)
-    patch_height = max(1, y2 - y1)
-    pad_x = int(patch_width * EYE_PATCH_PAD)
-    pad_y = int(patch_height * EYE_PATCH_PAD)
-    padded = (
-        max(0, x1 - pad_x),
-        max(0, y1 - pad_y),
-        min(width, x2 + pad_x),
-        min(height, y2 + pad_y),
-    )
+) -> tuple[Image.Image, Box]:
+    padded = padded_window(window, image.size)
 
     EYE_PATCH_DIR.mkdir(parents=True, exist_ok=True)
     path = EYE_PATCH_DIR / (
         f"frame{image_index:03d}_face{detection_index:02d}_eye{eye_index}"
         f"_{'closed' if closed else 'open'}_{probability:.3f}.png"
     )
-    image.crop(padded).save(path)
+    patch = image.crop(padded)
+    patch.save(path)
     LOGGER.debug("Saved eye patch %s", path)
+    return patch, padded
 
 
-def has_blink(
+def analyse_eyes(
     image: Image.Image,
     detections: list[Any],
-    image_index: int = 0,
-) -> bool:
+    face_ids: list[int],
+    image_index: int,
+) -> tuple[int, float, list[EyeSample]]:
     if not detections:
-        return False
+        return 0, 0.0, []
 
     bgr = cv2.cvtColor(np.array(image.convert("RGB")), cv2.COLOR_RGB2BGR)
     classifier = get_eye_classifier()
 
-    found_blink = False
+    blink_count = 0
+    blink_score = 0.0
+    samples: list[EyeSample] = []
     with EYE_LOCK:
         for detection_index, detection in enumerate(detections):
             windows = eye_windows(detection, image.size)
+            detection_closed = False
+            detection_score = 0.0
             for eye_index, window in enumerate(windows):
                 closed, probability = classifier.predict_closed(bgr, window)
-                save_eye_patch(
+                patch, padded = save_eye_patch(
                     image,
                     window,
                     image_index,
@@ -133,14 +161,30 @@ def has_blink(
                     closed,
                     probability,
                 )
+                samples.append(
+                    {
+                        "face_id": face_ids[detection_index],
+                        "eye_index": eye_index,
+                        "image_index": image_index,
+                        "window": padded,
+                        "patch": patch,
+                        "closed": closed,
+                        "probability": probability,
+                    }
+                )
+                detection_closed = detection_closed or closed
+                if closed:
+                    detection_score += probability
                 LOGGER.debug(
                     "Eye window=%s closed=%s probability=%.4f",
                     window,
                     closed,
                     probability,
                 )
-                found_blink = found_blink or closed
-    return found_blink
+            if detection_closed:
+                blink_count += 1
+                blink_score += detection_score
+    return blink_count, blink_score, samples
 
 
 def detect_faces(image: Image.Image) -> list[Any]:
@@ -195,8 +239,9 @@ def store_face_centres(
     detections: list[Any],
     image_index: int,
     image_size: tuple[int, int],
-) -> FaceCentres:
+) -> tuple[FaceCentres, list[int]]:
     used_ids: set[int] = set()
+    face_ids: list[int] = []
 
     for detection in detections:
         centre = face_centre(detection)
@@ -207,6 +252,7 @@ def store_face_centres(
             LOGGER.debug("Created face_id=%s", face_id)
 
         used_ids.add(face_id)
+        face_ids.append(face_id)
         LOGGER.debug(
             "Stored face_id=%s image=%d centre=%s normalised=%s",
             face_id,
@@ -216,7 +262,7 @@ def store_face_centres(
         )
         face_centres.setdefault(face_id, []).append((image_index, centre, normalised))
 
-    return face_centres
+    return face_centres, face_ids
 
 
 def annotate_detection(
@@ -263,25 +309,102 @@ def process(images: list[Image.Image]) -> Image.Image:
     LOGGER.info("Writing eye patches to %s", EYE_PATCH_DIR)
     EYE_PATCH_DIR.mkdir(parents=True, exist_ok=True)
     face_centres: FaceCentres = {}
-    first_detections: list[Any] = []
-    blink_detected = False
+    detections_by_frame: dict[int, list[Any]] = {}
+    face_ids_by_frame: FaceIds = {}
+    samples: list[EyeSample] = []
+    blink_counts: list[int] = []
+    blink_scores: list[float] = []
+    face_counts: list[int] = []
 
     for image_index, image in tqdm.tqdm(enumerate(images), total=len(images)):
         detections = detect_faces(image)
-        face_centres = store_face_centres(
+        face_centres, frame_face_ids = store_face_centres(
             face_centres, detections, image_index, image.size
         )
-        if image_index == 0:
-            first_detections = detections
-        blink_detected = has_blink(image, detections, image_index) or blink_detected
+        detections_by_frame[image_index] = detections
+        face_ids_by_frame[image_index] = frame_face_ids
+        count, score, frame_samples = analyse_eyes(
+            image, detections, frame_face_ids, image_index
+        )
+        samples.extend(frame_samples)
+        blink_counts.append(count)
+        blink_scores.append(score)
+        face_counts.append(len(detections))
 
-    eye_colour = BLINK_COLOUR if blink_detected else NO_BLINK_COLOUR
-    annotated = annotate_detections(images[0], first_detections, eye_colour)
+    base_index = max(
+        range(len(images)),
+        key=lambda index: (
+            blink_counts[index],
+            blink_scores[index],
+            face_counts[index],
+            -index,
+        ),
+    )
+    result = images[base_index].convert("RGB")
+    patched = 0
+
+    for detection_index, detection in enumerate(detections_by_frame[base_index]):
+        face_id = face_ids_by_frame[base_index][detection_index]
+        for eye_index, window in enumerate(eye_windows(detection, result.size)):
+            base_closed = any(
+                sample["image_index"] == base_index
+                and sample["face_id"] == face_id
+                and sample["eye_index"] == eye_index
+                and sample["closed"]
+                for sample in samples
+            )
+            if base_closed:
+                continue
+
+            target = padded_window(window, result.size)
+            candidates = [
+                sample
+                for sample in samples
+                if sample["image_index"] != base_index
+                and sample["face_id"] == face_id
+                and sample["eye_index"] == eye_index
+                and sample["closed"]
+            ]
+            if not candidates:
+                continue
+
+            x1, y1, x2, y2 = target
+            size = (x2 - x1, y2 - y1)
+            target_pixels = np.asarray(
+                result.crop(target).convert("RGB"), dtype=np.int16
+            )
+            best: EyeSample | None = None
+            best_patch: Image.Image | None = None
+            best_difference = -1.0
+            for sample in candidates:
+                patch = sample["patch"].convert("RGB").resize(
+                    size, Image.Resampling.BILINEAR
+                )
+                difference = float(
+                    np.abs(target_pixels - np.asarray(patch, dtype=np.int16)).mean()
+                )
+                if difference > best_difference:
+                    best = sample
+                    best_patch = patch
+                    best_difference = difference
+
+            if best is not None and best_patch is not None:
+                result.paste(best_patch, (x1, y1))
+                patched += 1
+                LOGGER.debug(
+                    "Patched face_id=%s eye=%d from frame=%d diff=%.2f",
+                    face_id,
+                    eye_index,
+                    best["image_index"],
+                    best_difference,
+                )
 
     LOGGER.info(
-        "Processed %d image(s); tracked %d face(s); blink=%s",
+        "Processed %d image(s); tracked %d face(s); base=%d blinks=%d patches=%d",
         len(images),
         len(face_centres),
-        blink_detected,
+        base_index,
+        blink_counts[base_index],
+        patched,
     )
-    return annotated
+    return result
