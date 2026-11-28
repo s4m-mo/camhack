@@ -1,7 +1,7 @@
 let ready = false;
 
 const id = (n) => document.getElementById(n);
-const guardCb = (fn) => async (...args) => { try{ return await fn(...args) } catch (e) { alert(e.message) } };
+const guardCb = (fn) => async (...args) => { try { return await fn(...args) } catch (e) { alert(e.message) } };
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 const video = id('video');
@@ -46,9 +46,9 @@ async function capture() {
 }
 
 function blink() {
-  screenFlash.classList.remove('flash');
-  void screenFlash.offsetWidth; // force reflow
-  screenFlash.classList.add('flash');
+	screenFlash.classList.remove('flash');
+	void screenFlash.offsetWidth; // force reflow
+	screenFlash.classList.add('flash');
 }
 
 id("screenFlash").addEventListener('animationend', () => screenFlash.classList.remove('flash'));
@@ -69,17 +69,31 @@ id('zoomBar').onclick = (e) => {
 };
 
 id('shutterBtn').onclick = guardCb(async () => {
+	let torchInterval = null;
+
 	id("captureIndicator").classList.add('active');
-	blink(); 
+	blink();
+
 	torch(true);
+	if (id("torchToggle").checked) {
+		let on = false;
+		torchInterval = setInterval(() => {
+			on = !on
+			torch(on);
+		}, 50);
+	}
+
 	const photos = [];
 	for (let i = 0; i < 10; i++) {
 		photos.push(new File([await capture()], `photo${i}`));
-		await wait(50);
+		await wait(80);
 	}
+
+	if (torchInterval !== null) clearInterval(torchInterval);
+	await wait(80);
 	torch(false);
 
-	lastResult = await processImages(photos, 'average');
+	lastResult = await processImages(photos, id('opSelect')?.value || 'average');
 	id("thumbImg").src = await fileUrl(lastResult);
 	id("captureIndicator").classList.remove('active');
 });
@@ -87,14 +101,22 @@ id('shutterBtn').onclick = guardCb(async () => {
 id("thumbImg").onclick = openPhotoModal;
 
 async function openPhotoModal() {
-  id("photoModalImg").src = await fileUrl(lastResult);
-  id("photoModal").classList.add('open');
+	id("photoModalImg").src = await fileUrl(lastResult);
+	id("photoModal").classList.add('open');
 }
 
 function closePhotoModal() {
-  id("photoModal").classList.remove('open');
-  id("photoModalImg").src = '';
+	id("photoModal").classList.remove('open');
+	id("photoModalImg").src = '';
 }
 
 id('photoModalClose').onclick = closePhotoModal;
 id('photoModalBackdrop').onclick = closePhotoModal;
+
+// Settings menu: toggle open; op value from #opSelect is passed to processImages.
+id('settingsBtn').addEventListener('click', (e) => {
+	e.stopPropagation(); // don't bubble to body (getUserMedia listener)
+	const menu = id('settingsMenu');
+	const open = menu.classList.toggle('open');
+	id('settingsBtn').setAttribute('aria-expanded', String(open));
+});

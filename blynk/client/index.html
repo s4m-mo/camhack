@@ -10,7 +10,21 @@
     <div class="shell">
       <div class="top-bar">
         <span id="flashBtn" class="icon-btn" role="button" aria-label="Flash"><span class="material-icons" aria-hidden="true">flash_off</span></span>
-        <span class="icon-btn" role="button" aria-label="Settings"><span class="material-icons" aria-hidden="true">settings</span></span>
+        <span class="settings">
+          <span id="settingsBtn" class="icon-btn" role="button" aria-label="Settings" aria-haspopup="true" aria-expanded="false"><span class="material-icons" aria-hidden="true">settings</span></span>
+          <!-- Settings menu: hidden by default; add class "open" to show. -->
+          <div class="settings-menu" id="settingsMenu" role="menu">
+            <label class="settings-label" for="opSelect">Operation</label>
+            <select class="op-select" id="opSelect" name="op" aria-label="Operation">
+              <option value="average" selected>average</option>
+              <option value="blink">blink</option>
+            </select>
+            <label class="settings-toggle" for="torchToggle">
+              <span class="settings-label">Torch</span>
+              <input type="checkbox" class="toggle-switch" id="torchToggle" name="torch" role="switch" aria-label="Torch" />
+            </label>
+          </div>
+        </span>
       </div>
 
       <div class="viewfinder" id="viewfinder">
