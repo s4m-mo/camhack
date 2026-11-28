@@ -6,8 +6,7 @@ from typing import Any
 
 import mediapipe as mp
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance
-
+from PIL import Image, ImageDraw
 
 Centre = tuple[float, float]
 FaceCentre = tuple[int, Centre, Centre]
@@ -25,7 +24,7 @@ def get_detector():
     options = mp.tasks.vision.FaceDetectorOptions(
         base_options=mp.tasks.BaseOptions(model_asset_path=str(MODEL_PATH)),
         running_mode=mp.tasks.vision.RunningMode.IMAGE,
-        min_detection_confidence=0.1,
+        min_detection_confidence=0.25,
     )
     return mp.tasks.vision.FaceDetector.create_from_options(options)
 

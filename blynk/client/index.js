@@ -1,4 +1,5 @@
 let ready = false;
+let capturing = false;
 
 const id = (n) => document.getElementById(n);
 const guardCb = (fn) => async (...args) => { try { return await fn(...args) } catch (e) { alert(e.message) } };
@@ -75,6 +76,8 @@ id('zoomBar').onclick = (e) => {
 };
 
 id('shutterBtn').onclick = guardCb(async () => {
+	if (capturing) return;
+	capturing = true;
 	let torchInterval = null;
 
 	id("captureIndicator").classList.add('active');
@@ -102,6 +105,7 @@ id('shutterBtn').onclick = guardCb(async () => {
 	lastResult = await processImages(photos, id('opSelect')?.value || 'average');
 	id("thumbImg").src = await fileUrl(lastResult);
 	id("captureIndicator").classList.remove('active');
+	capturing = false;
 });
 
 id("thumbImg").onclick = openPhotoModal;
