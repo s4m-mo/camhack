@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="stylesheet" type="text/css" href="style.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>skibidi</title>
+    <title>Blynk</title>
   </head>
   <body>
     <div class="shell">
@@ -16,13 +16,15 @@
           <div class="settings-menu" id="settingsMenu" role="menu">
             <label class="settings-label" for="opSelect">Operation</label>
             <select class="op-select" id="opSelect" name="op" aria-label="Operation">
-              <option value="average" selected>average</option>
               <option value="blink">blink</option>
+              <option value="average" selected>average</option>
             </select>
             <label class="settings-toggle" for="torchToggle">
               <span class="settings-label">Torch</span>
               <input type="checkbox" class="toggle-switch" id="torchToggle" name="torch" role="switch" aria-label="Torch" />
             </label>
+            <label class="settings-label" for="camSelect">Camera</label>
+            <select class="op-select" id="camSelect" name="camera" aria-label="Camera"></select>
           </div>
         </span>
       </div>

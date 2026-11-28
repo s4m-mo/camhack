@@ -41,6 +41,8 @@ button { outline: none; border: none; }
 video { width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s; }
 .placeholder { position: absolute; color: #8e918f; font-size: 13px; pointer-events: none; }
 .focus-ring { position: absolute; width: 56px; height: 56px; border-radius: 50%; border: 2px solid #a8c7fa; pointer-events: none; display: none; transform: translate(-50%, -50%); }
+.focus-ring.fade-out { animation: focus-fade 800ms ease-out 400ms forwards; }
+@keyframes focus-fade { to { opacity: 0; } }
 .zoom-bar { position: absolute; bottom: 14px; display: flex; gap: 6px; background: rgba(0,0,0,0.55); padding: 4px 8px; border-radius: 20px; }
 .zoom-btn { background: transparent; color: #fff; border: none; border-radius: 14px; padding: 4px 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .zoom-btn.active { background: #a8c7fa; color: #062e6f; }
