@@ -1,5 +1,22 @@
 let ready = false;
 
+const id = (n) => document.getElementById(n);
+const guardCb = (fn) => async (...args) => { try{ return await fn(...args) } catch (e) { alert(e.message) } };
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+const video = id('video');
+const placeholder = id('placeholder');
+const focusRing = id('focusRing');
+const shutterInner = id('shutterInner');
+let lastResult = null;
+let videoTrack = null;
+
+const fileUrl = (blob) => new Promise(resolve => {
+	const reader = new FileReader();
+	reader.onload = (e) => resolve(e.target.result);
+	reader.readAsDataURL(blob);
+});
+
 window.onerror = (e) => {
 	alert("err!");
 	alert(e.message + '\n\n' + e.toString());
@@ -17,34 +34,26 @@ document.body.addEventListener("click", async () => {
 	ready = true;
 });
 
-const video = document.getElementById('video');
-const placeholder = document.getElementById('placeholder');
-const focusRing = document.getElementById('focusRing');
-const shutterInner = document.getElementById('shutterInner');
-const thumbImg = document.getElementById('thumbImg');
-const flashBtn = document.getElementById('flashBtn');
-let videoTrack = null;
-
-const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-
 async function torch(state) {
 	await videoTrack?.applyConstraints({ advanced: [{ torch: state }] });
 }
 
 async function capture() {
-	const c = Object.assign(document.createElement('canvas'), { width: 360, height: 640 });
+	const c = new OffscreenCanvas(video.videoWidth || 360, video.videoHeight || 640);
 	const ctx = c.getContext('2d');
-
-	if (videoTrack) ctx.drawImage(video, 0, 0, 360, 640);
-	else { ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, 360, 640); }
-
-	thumbImg.src = c.toDataURL();
-	thumbImg.style.display = 'block';
-
-	return new Promise(resolve => c.toBlob(resolve));
+	ctx.drawImage(video, 0, 0);
+	return await c.convertToBlob({ type: 'image/png' });
 }
 
-document.getElementById('viewfinder').onclick = (e) => {
+function blink() {
+  screenFlash.classList.remove('flash');
+  void screenFlash.offsetWidth; // force reflow
+  screenFlash.classList.add('flash');
+}
+
+id("screenFlash").addEventListener('animationend', () => screenFlash.classList.remove('flash'));
+
+id('viewfinder').onclick = (e) => {
 	if (e.target.closest('.zoom-bar')) return;
 	const rect = e.currentTarget.getBoundingClientRect();
 	focusRing.style.left = (e.clientX - rect.left) + 'px';
@@ -52,28 +61,40 @@ document.getElementById('viewfinder').onclick = (e) => {
 	focusRing.style.display = 'block';
 };
 
-document.getElementById('zoomBar').onclick = (e) => {
+id('zoomBar').onclick = (e) => {
 	if (!e.target.dataset.z) return;
 	document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active'));
 	e.target.classList.add('active');
 	video.style.transform = `scale(${e.target.dataset.z})`;
 };
 
-document.getElementById('modes').onclick = (e) => {
-	if (!e.target.classList.contains('mode-btn')) return;
-	document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-	e.target.classList.add('active');
-	mode = e.target.textContent;
-	recording = false;
-	shutterInner.className = 'shutter-inner' + (mode === 'Video' ? ' video' : '');
-};
-
-document.getElementById('shutterBtn').onclick = async () => {
+id('shutterBtn').onclick = guardCb(async () => {
+	id("captureIndicator").classList.add('active');
+	blink(); 
 	torch(true);
 	const photos = [];
 	for (let i = 0; i < 10; i++) {
-		photos.push(await capture());
+		photos.push(new File([await capture()], `photo${i}`));
 		await wait(50);
 	}
 	torch(false);
-};
+
+	lastResult = await processImages(photos, 'average');
+	id("thumbImg").src = await fileUrl(lastResult);
+	id("captureIndicator").classList.remove('active');
+});
+
+id("thumbImg").onclick = openPhotoModal;
+
+async function openPhotoModal() {
+  id("photoModalImg").src = await fileUrl(lastResult);
+  id("photoModal").classList.add('open');
+}
+
+function closePhotoModal() {
+  id("photoModal").classList.remove('open');
+  id("photoModalImg").src = '';
+}
+
+id('photoModalClose').onclick = closePhotoModal;
+id('photoModalBackdrop').onclick = closePhotoModal;

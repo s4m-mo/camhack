@@ -7,10 +7,10 @@
  * and averages the images covering each pixel. Pixels covered by no image are
  * returned as black.
  *
- * @param images - Files to average. At least one is required; 5-10 is the
+ * @param images Files[] - Files to average. At least one is required; 5-10 is the
+ * @param op string - The operation to perform. Currently only `average` is supported.
  * expected range. Values normally come from a file input's `files` collection.
- * @param api_url - Base URL of the backend, for example `http://localhost:8000`.
- * @returns A promise resolving to a PNG `Blob` with the averaged image. Pass it
+ * @returns Promise<Blob> - A promise resolving to a PNG `Blob` with the averaged image. Pass it
  * to `URL.createObjectURL` for an `<img>` source or a download link, and call
  * `URL.revokeObjectURL` when finished.
  * @throws {Error} When no files are supplied, when the request fails, or when
@@ -28,26 +28,15 @@
  * const url = URL.createObjectURL(blob)
  * ```
  */
-export async function processImages(images: File[], api_url: string): Promise<Blob> {
-  if (images.length === 0) {
-    throw new Error('At least one image is required')
-  }
+async function processImages(images, op) {
+  const body = new FormData();
+  images.forEach(image => body.append('images', image))
 
-  const body = new FormData()
-  for (const image of images) {
-    body.append('images', image)
-  }
-
-  const response = await fetch(`${api_url}/processImages`, {
-    method: 'POST',
-    body,
-  })
+  const response = await fetch(`/processImages?op=${op}`, { method: 'POST', body })
 
   if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as {
-      detail?: string
-    } | null
-    throw new Error(payload?.detail ?? `Request failed: ${response.status}`)
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.detail ?? `Request failed: ${response.status}`);
   }
 
   const contentType = response.headers.get('content-type')

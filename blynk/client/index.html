@@ -9,8 +9,8 @@
   <body>
     <div class="shell">
       <div class="top-bar">
-        <span id="flashBtn">⚡✕</span>
-        <span>⚙️</span>
+        <span id="flashBtn" class="icon-btn" role="button" aria-label="Flash"><span class="material-icons" aria-hidden="true">flash_off</span></span>
+        <span class="icon-btn" role="button" aria-label="Settings"><span class="material-icons" aria-hidden="true">settings</span></span>
       </div>
 
       <div class="viewfinder" id="viewfinder">
@@ -27,19 +27,37 @@
 
       <div class="bottom-deck">
         <div class="modes" id="modes">
+          <div style="width: 0px"></div>
           <button class="mode-btn">Night</button>
           <button class="mode-btn">Portrait</button>
           <button class="mode-btn active">Photo</button>
           <button class="mode-btn">Video</button>
           <button class="mode-btn">Pano</button>
+          <div style="width: 14px"></div>
         </div>
         <div class="controls">
           <div class="thumb"><img id="thumbImg" alt="" /></div>
           <div class="shutter-outer" id="shutterBtn"><div class="shutter-inner" id="shutterInner"></div></div>
-          <button class="flip-btn">🔄</button>
+          <button class="flip-btn" aria-label="Switch camera"><span class="material-icons" aria-hidden="true">flip_camera_android</span></button>
         </div>
       </div>
     </div>
+
+    <!-- Photo modal: hidden by default; add class "open" to show. Toggling is not wired up. -->
+    <div class="modal" id="photoModal" role="dialog" aria-modal="true" aria-label="Photo">
+      <div class="modal-backdrop" id="photoModalBackdrop"></div>
+      <div class="modal-content">
+        <img class="modal-img" id="photoModalImg" alt="" />
+        <button class="modal-close icon-btn" id="photoModalClose" aria-label="Close"><span class="material-icons" aria-hidden="true">close</span></button>
+      </div>
+    </div>
+
+    <!-- Capture in progress indicator: hidden by default; add class "active" to show. -->
+    <div class="capture-indicator" id="captureIndicator" role="status" aria-live="polite"><span class="material-icons" aria-hidden="true">hourglass_top</span><span>Capturing…</span></div>
+    <!-- Screen blink overlay: add class "flash" to play a short dark blink; JS removes it on "animationend". -->
+    <div class="screen-flash" id="screenFlash" aria-hidden="true"></div>
+
+    <script src="api.js"></script>
     <script src="index.js"></script>
   </body>
 </html>

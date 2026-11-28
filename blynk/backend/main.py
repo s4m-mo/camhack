@@ -1,13 +1,14 @@
 from io import BytesIO
 from pathlib import Path
 
-import numpy as np
 import uvicorn
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
+
+from processors import PROCESSORS
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = BASE_DIR.parent
@@ -30,7 +31,10 @@ def health():
 
 
 @app.post("/processImages")
-async def process_images(images: list[UploadFile] = File(...)):
+async def process_images(
+    images: list[UploadFile],
+    op: str
+):
     if not images:
         raise HTTPException(status_code=400, detail="At least one image is required")
 
@@ -40,37 +44,16 @@ async def process_images(images: list[UploadFile] = File(...)):
         content = await image.read()
         try:
             with Image.open(BytesIO(content)) as opened:
-                converted = opened.convert("RGB")
-                loaded.append(
-                    (
-                        np.array(converted, dtype=np.float32),
-                        converted.width,
-                        converted.height,
-                    )
-                )
+                loaded.append(opened.convert("RGB"))
         except UnidentifiedImageError:
             raise HTTPException(
                 status_code=400, detail=f"Invalid image: {image.filename}"
             ) from None
 
-    width = max(image_width for _, image_width, _ in loaded)
-    height = max(image_height for _, _, image_height in loaded)
-    totals = np.zeros((height, width, 3), dtype=np.float32)
-    counts = np.zeros((height, width), dtype=np.float32)
+    processor = PROCESSORS.get(op)
 
-    for pixels, image_width, image_height in loaded:
-        x = width - image_width
-        totals[:image_height, x:] += pixels
-        counts[:image_height, x:] += 1
-
-    averaged = np.divide(
-        totals,
-        counts[:, :, None],
-        out=np.zeros_like(totals),
-        where=counts[:, :, None] != 0,
-    ).round().astype(np.uint8)
     output = BytesIO()
-    Image.fromarray(averaged).save(output, format="PNG")
+    processor(loaded).save(output, format="PNG")
     return Response(content=output.getvalue(), media_type="image/png")
 
 
