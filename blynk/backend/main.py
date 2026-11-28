@@ -7,7 +7,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
-
 from processors import PROCESSORS
 
 BASE_DIR = Path(__file__).resolve().parent
