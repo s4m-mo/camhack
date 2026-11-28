@@ -1,15 +1,6 @@
 SAM MO OR HIS AI AGENT MUST READ ME
 read main readme.md
 
----
-
-
-
----
-
-
----
-
 
 # Blink-swap burst photo pipeline
 
