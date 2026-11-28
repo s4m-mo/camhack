@@ -12,7 +12,7 @@ class EyeStateClassifier:
         self.output_details = self.interpreter.get_output_details()
 
     def predict_closed(
-        self, img: np.ndarray, box: tuple[int, int, int, int], threshold: float = 0.29
+        self, img: np.ndarray, box: tuple[int, int, int, int], threshold: float = 0.25
     ) -> tuple[bool, float]:
         if not 0.0 <= threshold <= 1.0:
             raise ValueError("threshold must be between 0.0 and 1.0")
