@@ -69,14 +69,28 @@ id('zoomBar').onclick = (e) => {
 };
 
 id('shutterBtn').onclick = guardCb(async () => {
+	let torchInterval = null;
+
 	id("captureIndicator").classList.add('active');
 	blink();
+
 	torch(true);
+	if (id("torchToggle").checked) {
+		let on = false;
+		torchInterval = setInterval(() => {
+			on = !on
+			torch(on);
+		}, 50);
+	}
+
 	const photos = [];
 	for (let i = 0; i < 10; i++) {
 		photos.push(new File([await capture()], `photo${i}`));
 		await wait(80);
 	}
+
+	if (torchInterval !== null) clearInterval(torchInterval);
+	await wait(80);
 	torch(false);
 
 	lastResult = await processImages(photos, id('opSelect')?.value || 'average');

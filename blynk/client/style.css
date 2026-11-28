@@ -27,6 +27,8 @@ body { background: #000; display: flex; justify-content: center; align-items: ce
   font-feature-settings: 'liga';
 }
 
+button { outline: none; border: none; }
+
 .shell { width: 100vw; height: 100dvh; display: flex; flex-direction: column; background: #000; }
 
 /* Google-Camera-style top bar */
@@ -80,3 +82,10 @@ video { width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s
 .settings-menu.open { display: flex; }
 .settings-label { font-size: 12px; font-weight: 600; color: #8e918f; }
 .op-select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: #1f1f1f; color: #fff; font-size: 13px; cursor: pointer; }
+
+/* Torch toggle */
+.settings-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+.toggle-switch { appearance: none; -webkit-appearance: none; width: 42px; height: 24px; border-radius: 12px; background: #444; position: relative; cursor: pointer; transition: background 0.2s; margin: 0; flex: none; }
+.toggle-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+.toggle-switch:checked { background: #a8c7fa; }
+.toggle-switch:checked::after { transform: translateX(18px); background: #062e6f; }
