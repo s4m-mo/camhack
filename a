@@ -1,0 +1,20 @@
+git
+networking thing
+out of sync
+
+sync
+- same state
+- lockstep
+- same rate
+- use something weird to sync state
+	- beware unintended
+- be annoying to ensure out of sync
+	- photo stitcher
+
+
+- photo stictcher
+- eta sync (i'm x mins away) and changes
+	- needs to detect walk/drive
+- game
+- music
+
