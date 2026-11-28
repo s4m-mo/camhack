@@ -38,12 +38,13 @@ button { outline: none; border: none; }
 
 /* Viewfinder */
 .viewfinder { position: relative; flex: 1; background: #000; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-video { width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s; }
-.placeholder { position: absolute; color: #8e918f; font-size: 13px; pointer-events: none; }
+.reveal-text { position: absolute; bottom: 70px; left: 0; right: 0; display: flex; align-items: flex-end; justify-content: center; color: #8e918f; font-size: 14px; font-weight: 500; text-align: center; padding: 0 20px; pointer-events: none; z-index: 0; }
+video { width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s; z-index: 1; transform-origin: center center; }
+.placeholder { position: absolute; inset: 0; color: #8e918f; font-size: 13px; pointer-events: none; z-index: 1; background: #000; display: flex; align-items: center; justify-content: center; }
 .focus-ring { position: absolute; width: 56px; height: 56px; border-radius: 50%; border: 2px solid #a8c7fa; pointer-events: none; display: none; transform: translate(-50%, -50%); }
 .focus-ring.fade-out { animation: focus-fade 800ms ease-out 400ms forwards; }
 @keyframes focus-fade { to { opacity: 0; } }
-.zoom-bar { position: absolute; bottom: 14px; display: flex; gap: 6px; background: rgba(0,0,0,0.55); padding: 4px 8px; border-radius: 20px; }
+.zoom-bar { position: absolute; bottom: 14px; display: flex; gap: 6px; background: rgba(0,0,0,0.55); padding: 4px 8px; border-radius: 20px; z-index: 2; }
 .zoom-btn { background: transparent; color: #fff; border: none; border-radius: 14px; padding: 4px 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .zoom-btn.active { background: #a8c7fa; color: #062e6f; }
 
