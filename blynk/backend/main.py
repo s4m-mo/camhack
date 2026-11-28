@@ -1,10 +1,19 @@
 from io import BytesIO
+from pathlib import Path
 
 import numpy as np
+import uvicorn
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
+from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
+
+BASE_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = BASE_DIR.parent
+CLIENT_DIR = PROJECT_DIR / "client"
+SSL_CERTFILE = PROJECT_DIR / "server.crt"
+SSL_KEYFILE = PROJECT_DIR / "server.key"
 
 app = FastAPI()
 app.add_middleware(
@@ -63,3 +72,17 @@ async def process_images(images: list[UploadFile] = File(...)):
     output = BytesIO()
     Image.fromarray(averaged).save(output, format="PNG")
     return Response(content=output.getvalue(), media_type="image/png")
+
+
+# Serve the static client. Mounted last so API routes above take precedence.
+app.mount("/", StaticFiles(directory=CLIENT_DIR, html=True), name="client")
+
+
+if __name__ == "__main__":
+    uvicorn.run(
+        app,
+        host="0.0.0.0",
+        port=8000,
+        ssl_certfile=str(SSL_CERTFILE),
+        ssl_keyfile=str(SSL_KEYFILE),
+    )

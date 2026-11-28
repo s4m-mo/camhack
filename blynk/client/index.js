@@ -1,6 +1,7 @@
 let ready = false;
 
 window.onerror = (e) => {
+	alert("err!");
 	alert(e.message + '\n\n' + e.toString());
 }
 
@@ -8,7 +9,6 @@ document.body.addEventListener("click", async () => {
 	if (ready) return;
 
 	const s = await navigator.mediaDevices?.getUserMedia({ video: { facingMode: 'environment' } })
-	alert("!!!");
 	video.srcObject = s;
 	videoTrack = s.getVideoTracks()[0];
 	placeholder.style.display = 'none';
@@ -23,10 +23,25 @@ const focusRing = document.getElementById('focusRing');
 const shutterInner = document.getElementById('shutterInner');
 const thumbImg = document.getElementById('thumbImg');
 const flashBtn = document.getElementById('flashBtn');
-let mode = 'Photo', flash = false, videoTrack = null;
+let videoTrack = null;
 
-async function setTorch(state = !flash) {
-	await videoTrack?.applyConstraints({ advanced: [{ torch: flash }] });
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+async function torch(state) {
+	await videoTrack?.applyConstraints({ advanced: [{ torch: state }] });
+}
+
+async function capture() {
+	const c = Object.assign(document.createElement('canvas'), { width: 360, height: 640 });
+	const ctx = c.getContext('2d');
+
+	if (videoTrack) ctx.drawImage(video, 0, 0, 360, 640);
+	else { ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, 360, 640); }
+
+	thumbImg.src = c.toDataURL();
+	thumbImg.style.display = 'block';
+
+	return new Promise(resolve => c.toBlob(resolve));
 }
 
 document.getElementById('viewfinder').onclick = (e) => {
@@ -53,16 +68,12 @@ document.getElementById('modes').onclick = (e) => {
 	shutterInner.className = 'shutter-inner' + (mode === 'Video' ? ' video' : '');
 };
 
-document.getElementById('shutterBtn').onclick = () => {
-	if (mode === 'Video') {
-		recording = !recording;
-		shutterInner.classList.toggle('recording', recording);
-		return;
+document.getElementById('shutterBtn').onclick = async () => {
+	torch(true);
+	const photos = [];
+	for (let i = 0; i < 10; i++) {
+		photos.push(await capture());
+		await wait(50);
 	}
-	const c = Object.assign(document.createElement('canvas'), { width: 360, height: 640 });
-	const ctx = c.getContext('2d');
-	if (videoTrack) ctx.drawImage(video, 0, 0, 360, 640);
-	else { ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, 360, 640); }
-	thumbImg.src = c.toDataURL();
-	thumbImg.style.display = 'block';
+	torch(false);
 };
