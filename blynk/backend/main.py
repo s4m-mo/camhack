@@ -1,0 +1,58 @@
+from io import BytesIO
+
+import numpy as np
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import Response
+from PIL import Image, UnidentifiedImageError
+
+app = FastAPI()
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}
+
+
+@app.post("/processImages")
+async def process_images(images: list[UploadFile] = File(...)):
+    if not images:
+        raise HTTPException(status_code=400, detail="At least one image is required")
+
+    loaded = []
+
+    for image in images:
+        content = await image.read()
+        try:
+            with Image.open(BytesIO(content)) as opened:
+                converted = opened.convert("RGB")
+                loaded.append(
+                    (
+                        np.array(converted, dtype=np.float32),
+                        converted.width,
+                        converted.height,
+                    )
+                )
+        except UnidentifiedImageError:
+            raise HTTPException(
+                status_code=400, detail=f"Invalid image: {image.filename}"
+            ) from None
+
+    width = max(image_width for _, image_width, _ in loaded)
+    height = max(image_height for _, _, image_height in loaded)
+    totals = np.zeros((height, width, 3), dtype=np.float32)
+    counts = np.zeros((height, width), dtype=np.float32)
+
+    for pixels, image_width, image_height in loaded:
+        x = width - image_width
+        totals[:image_height, x:] += pixels
+        counts[:image_height, x:] += 1
+
+    averaged = np.divide(
+        totals,
+        counts[:, :, None],
+        out=np.zeros_like(totals),
+        where=counts[:, :, None] != 0,
+    ).round().astype(np.uint8)
+    output = BytesIO()
+    Image.fromarray(averaged).save(output, format="PNG")
+    return Response(content=output.getvalue(), media_type="image/png")
