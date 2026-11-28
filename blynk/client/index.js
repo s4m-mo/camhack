@@ -1,5 +1,7 @@
 let ready = false;
 let capturing = false;
+let cameras = [];
+let currentCameraIndex = 0;
 
 const id = (n) => document.getElementById(n);
 const guardCb = (fn) => async (...args) => { try { return await fn(...args) } catch (e) { alert(e.message) } };
@@ -81,6 +83,7 @@ id('shutterBtn').onclick = guardCb(async () => {
 	let torchInterval = null;
 
 	id("captureIndicator").classList.add('active');
+	id("captureIndicator").querySelector('.material-icons').classList.add('spin');
 	blink();
 
 	torch(true);
@@ -102,11 +105,27 @@ id('shutterBtn').onclick = guardCb(async () => {
 	await wait(80);
 	torch(false);
 
+	id("captureLabel").textContent = "Processing…";
 	lastResult = await processImages(photos, id('opSelect')?.value || 'average');
 	id("thumbImg").src = await fileUrl(lastResult);
 	id("captureIndicator").classList.remove('active');
+	id("captureIndicator").querySelector('.material-icons').classList.remove('spin');
+	id("captureLabel").textContent = "Capturing…";
 	capturing = false;
 });
+
+function showFlashModal() {
+	id("flashModal").classList.add('open');
+}
+
+function closeFlashModal() {
+	id("flashModal").classList.remove('open');
+}
+
+id("flashModalClose").onclick = closeFlashModal;
+id("flashModalBackdrop").onclick = closeFlashModal;
+
+id("flashBtn").addEventListener('click', showFlashModal);
 
 id("thumbImg").onclick = openPhotoModal;
 
@@ -125,11 +144,14 @@ id('photoModalBackdrop').onclick = closePhotoModal;
 
 async function loadCameras() {
   const devices = await navigator.mediaDevices.enumerateDevices();
-  const cameras = devices.filter(d => d.kind === 'videoinput');
+  cameras = devices.filter(d => d.kind === 'videoinput');
   const select = id('camSelect');
   select.innerHTML = cameras.map(c => `<option value="${c.deviceId}">${c.label || `Camera ${c.deviceId.slice(0, 6)}`}</option>`).join('');
   if (videoTrack) {
-    select.value = videoTrack.getSettings().deviceId || '';
+    const currentDeviceId = videoTrack.getSettings().deviceId || '';
+    select.value = currentDeviceId;
+    currentCameraIndex = cameras.findIndex(c => c.deviceId === currentDeviceId);
+    if (currentCameraIndex === -1) currentCameraIndex = 0;
   }
   select.onchange = () => switchCamera(select.value);
 }
@@ -157,4 +179,10 @@ id('settingsBtn').addEventListener('click', (e) => {
 	const menu = id('settingsMenu');
 	const open = menu.classList.toggle('open');
 	id('settingsBtn').setAttribute('aria-expanded', String(open));
+});
+
+document.querySelector('.flip-btn').addEventListener('click', async () => {
+	if (cameras.length <= 1) return;
+	currentCameraIndex = (currentCameraIndex + 1) % cameras.length;
+	await switchCamera(cameras[currentCameraIndex].deviceId);
 });
