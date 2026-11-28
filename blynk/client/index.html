@@ -2,12 +2,44 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" type="text/css" href="style.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>skibidi</title>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div class="shell">
+      <div class="top-bar">
+        <span id="flashBtn">⚡✕</span>
+        <span>⚙️</span>
+      </div>
+
+      <div class="viewfinder" id="viewfinder">
+        <video id="video" autoplay playsinline muted></video>
+        <span class="placeholder" id="placeholder">Camera Preview</span>
+        <div class="focus-ring" id="focusRing"></div>
+        <div class="zoom-bar" id="zoomBar">
+          <button class="zoom-btn" data-z="0.6">0.6x</button>
+          <button class="zoom-btn active" data-z="1">1x</button>
+          <button class="zoom-btn" data-z="2">2x</button>
+          <button class="zoom-btn" data-z="5">5x</button>
+        </div>
+      </div>
+
+      <div class="bottom-deck">
+        <div class="modes" id="modes">
+          <button class="mode-btn">Night</button>
+          <button class="mode-btn">Portrait</button>
+          <button class="mode-btn active">Photo</button>
+          <button class="mode-btn">Video</button>
+          <button class="mode-btn">Pano</button>
+        </div>
+        <div class="controls">
+          <div class="thumb"><img id="thumbImg" alt="" /></div>
+          <div class="shutter-outer" id="shutterBtn"><div class="shutter-inner" id="shutterInner"></div></div>
+          <button class="flip-btn">🔄</button>
+        </div>
+      </div>
+    </div>
+    <script src="index.js"></script>
   </body>
 </html>

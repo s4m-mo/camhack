@@ -16,5 +16,7 @@ sync
 - eta sync (i'm x mins away) and changes
 	- needs to detect walk/drive
 - game
-- music
+	- music
+- sync files between devices
+- distributed
 
