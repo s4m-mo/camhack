@@ -9,8 +9,6 @@ from .detection import detect_faces, store_face_centres
 from .effects import apply_face_effects, redact_unblinking_eyes
 from .eye import analyse_eyes, patch_open_eyes
 
-logging.basicConfig(level=logging.DEBUG)
-
 LOGGER = logging.getLogger(__name__)
 
 
