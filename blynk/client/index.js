@@ -3,8 +3,9 @@ let capturing = false;
 let cameras = [];
 let currentCameraIndex = 0;
 let operationQueue = Promise.resolve();
+let touching = false;
 
-const N_PHOTOS = 40;
+const MIN_PHOTOS = 40;
 const WAIT_TIME = 80;
 const STROBE_TIME = 150;
 
@@ -87,6 +88,9 @@ function blink() {
 	screenFlash.classList.add('flash');
 }
 
+window.onmousedown = () => touching = true;
+window.onmouseup = () => touching = false;
+
 id("screenFlash").addEventListener('animationend', () => screenFlash.classList.remove('flash'));
 
 id('viewfinder').onclick = (e) => {
@@ -130,7 +134,8 @@ id('shutterBtn').onclick = guardCb(async () => {
 				}
 
 				const photos = [];
-				for (let i = 0; i < N_PHOTOS; i++) {
+				let i = 0;
+				while (touching || i++ < MIN_PHOTOS) {
 					photos.push(new File([await capture()], `photo${i}`));
 					await wait(WAIT_TIME);
 				}
