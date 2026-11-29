@@ -20,7 +20,13 @@ def select_base_frame(
     return 0
 
 
-def process(images: list[Image.Image]) -> Image.Image:
+def process(
+    images: list[Image.Image],
+    *,
+    apply_hue_shift: bool = True,
+    redact: bool = True,
+    add_effects: bool = True,
+) -> Image.Image:
     if not images:
         LOGGER.error("No images supplied")
         raise ValueError("At least one image is required")
@@ -57,19 +63,24 @@ def process(images: list[Image.Image]) -> Image.Image:
         detections_by_frame[base_index],
         face_ids_by_frame[base_index],
         base_index,
+        apply_hue_shift=apply_hue_shift,
     )
-    redacted = redact_unblinking_eyes(
-        result,
-        samples,
-        detections_by_frame[base_index],
-        face_ids_by_frame[base_index],
-    )
-    effects = apply_face_effects(
-        result,
-        detections_by_frame[base_index],
-        face_ids_by_frame[base_index],
-        samples,
-    )
+    redacted = 0
+    if redact:
+        redacted = redact_unblinking_eyes(
+            result,
+            samples,
+            detections_by_frame[base_index],
+            face_ids_by_frame[base_index],
+        )
+    effects = 0
+    if add_effects:
+        effects = apply_face_effects(
+            result,
+            detections_by_frame[base_index],
+            face_ids_by_frame[base_index],
+            samples,
+        )
 
     LOGGER.info(
         "Processed %d image(s); tracked %d face(s); base=%d blinks=%d patches=%d redactions=%d effects=%d",
@@ -82,3 +93,12 @@ def process(images: list[Image.Image]) -> Image.Image:
         effects,
     )
     return result
+
+
+def process_graft(images: list[Image.Image]) -> Image.Image:
+    return process(
+        images,
+        apply_hue_shift=False,
+        redact=False,
+        add_effects=False,
+    )

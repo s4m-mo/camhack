@@ -233,7 +233,9 @@ def most_different_patch(
     return best_sample, best_patch, best_difference
 
 
-def transform_patch(patch: Image.Image) -> Image.Image:
+def transform_patch(patch: Image.Image, *, apply_hue_shift: bool = True) -> Image.Image:
+    if not apply_hue_shift:
+        return patch
     hue_shift = random.randint(-PATCH_HUE_SHIFT, PATCH_HUE_SHIFT)
     hue, saturation, value = patch.convert("HSV").split()
     hue = hue.point(lambda channel: (channel + hue_shift) % 256)
@@ -248,6 +250,8 @@ def patch_open_eyes(
     detections: list[Any],
     face_ids: list[int],
     base_index: int,
+    *,
+    apply_hue_shift: bool = True,
 ) -> int:
     patched = 0
     for detection_index, detection in enumerate(detections):
@@ -267,7 +271,9 @@ def patch_open_eyes(
 
             sample, patch, difference = best
             left, top, _, _ = target
-            image.paste(transform_patch(patch), (left, top))
+            image.paste(
+                transform_patch(patch, apply_hue_shift=apply_hue_shift), (left, top)
+            )
             patched += 1
             LOGGER.debug(
                 "Patched face_id=%s eye=%d from frame=%d diff=%.2f",
