@@ -3,6 +3,10 @@ let capturing = false;
 let cameras = [];
 let currentCameraIndex = 0;
 
+const N_PHOTOS = 40;
+const WAIT_TIME = 80;
+const STROBE_TIME = 150;
+
 const id = (n) => document.getElementById(n);
 const guardCb = (fn) => async (...args) => { try { return await fn(...args) } catch (e) { alert(e.message) } };
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -91,17 +95,17 @@ id('shutterBtn').onclick = guardCb(async () => {
 		torchInterval = setInterval(() => {
 			on = !on
 			torch(on);
-		}, 50);
+		}, STROBE_TIME);
 	}
 
 	const photos = [];
-	for (let i = 0; i < 10; i++) {
+	for (let i = 0; i < N_PHOTOS; i++) {
 		photos.push(new File([await capture()], `photo${i}`));
-		await wait(80);
+		await wait(WAIT_TIME);
 	}
 
 	if (torchInterval !== null) clearInterval(torchInterval);
-	await wait(80);
+	await wait(WAIT_TIME);
 	torch(false);
 
 	id("captureLabel").textContent = "Processing…";
