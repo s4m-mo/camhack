@@ -88,9 +88,8 @@ function blink() {
 	screenFlash.classList.add('flash');
 }
 
-window.ontouchdown = () => { console.log("!!"); touching = true }
-window.ontouchcancel = () => { console.log("!"); touching = false };
-window.ontouchend = () => { console.log("!"); touching = false };
+window.addEventListener('pointerup', () => { touching = false; });
+window.addEventListener('pointercancel', () => { touching = false; });
 
 id("screenFlash").addEventListener('animationend', () => screenFlash.classList.remove('flash'));
 
@@ -114,7 +113,9 @@ id('zoomBar').onclick = (e) => {
 	video.style.setProperty('--zoom', e.target.dataset.z);
 };
 
-id('shutterBtn').onmousedown = guardCb(async () => {
+id('shutterBtn').onpointerdown = guardCb(async (e) => {
+	e.preventDefault();
+	touching = true;
 	let torchInterval = null;
 	try {
 		id("captureIndicator").classList.add('active');
@@ -151,6 +152,7 @@ id('shutterBtn').onmousedown = guardCb(async () => {
 		id("captureIndicator").classList.remove('active');
 		id("captureIndicator").querySelector('.material-icons').classList.remove('spin');
 		id("captureLabel").textContent = "Capturing…";
+		touching = false;
 	}
 });
 
