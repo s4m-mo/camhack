@@ -11,14 +11,10 @@ const video = id('video');
 const placeholder = id('placeholder');
 const focusRing = id('focusRing');
 const shutterInner = id('shutterInner');
-let lastResult = null;
+const resultUrls = [];
+const MAX_EDGE = 1280;
 let videoTrack = null;
-
-const fileUrl = (blob) => new Promise(resolve => {
-	const reader = new FileReader();
-	reader.onload = (e) => resolve(e.target.result);
-	reader.readAsDataURL(blob);
-});
+id("thumbImg").style.display = 'none';
 
 window.onerror = (e) => {
 	alert("err!");
@@ -43,10 +39,13 @@ async function torch(state) {
 }
 
 async function capture() {
-	const c = new OffscreenCanvas(video.videoWidth || 360, video.videoHeight || 640);
+	const w = video.videoWidth || 360;
+	const h = video.videoHeight || 640;
+	const scale = Math.min(1, MAX_EDGE / Math.max(w, h));
+	const c = new OffscreenCanvas(Math.round(w * scale), Math.round(h * scale));
 	const ctx = c.getContext('2d');
-	ctx.drawImage(video, 0, 0);
-	return await c.convertToBlob({ type: 'image/png' });
+	ctx.drawImage(video, 0, 0, c.width, c.height);
+	return await c.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
 }
 
 function blink() {
@@ -106,8 +105,9 @@ id('shutterBtn').onclick = guardCb(async () => {
 	torch(false);
 
 	id("captureLabel").textContent = "Processing…";
-	lastResult = await processImages(photos, id('opSelect')?.value || 'average');
-	id("thumbImg").src = await fileUrl(lastResult);
+	resultUrls.push(URL.createObjectURL(await processImages(photos, id('opSelect')?.value || 'average')));
+	id("thumbImg").style.display = '';
+	id("thumbImg").src = resultUrls[resultUrls.length - 1];
 	id("captureIndicator").classList.remove('active');
 	id("captureIndicator").querySelector('.material-icons').classList.remove('spin');
 	id("captureLabel").textContent = "Capturing…";
@@ -129,14 +129,62 @@ id("flashBtn").addEventListener('click', showFlashModal);
 
 id("thumbImg").onclick = openPhotoModal;
 
-async function openPhotoModal() {
-	id("photoModalImg").src = await fileUrl(lastResult);
+function renderGallery() {
+	const gallery = id("photoGallery");
+	gallery.innerHTML = '';
+	for (const [i, url] of resultUrls.entries()) {
+		const item = document.createElement('div');
+		item.style.cssText = 'position: relative; display: flex; max-width: 100%;';
+
+		const img = document.createElement('img');
+		img.className = 'modal-img';
+		img.src = url;
+		item.appendChild(img);
+
+		const download = document.createElement('a');
+		download.className = 'icon-btn';
+		download.href = url;
+		download.download = `photo${i + 1}.jpg`;
+		download.setAttribute('aria-label', `Download photo ${i + 1}`);
+		download.style.cssText = 'position: absolute; top: 8px; right: 8px; z-index: 1; color: #fff; text-decoration: none;';
+		download.innerHTML = '<span class="material-icons" aria-hidden="true">sim_card_download</span>';
+		item.appendChild(download);
+
+		const remove = document.createElement('button');
+		remove.className = 'icon-btn';
+		remove.setAttribute('aria-label', `Delete photo ${i + 1}`);
+		remove.style.cssText = 'position: absolute; top: 8px; right: 60px; z-index: 1; color: #fff; border: 0; cursor: pointer;';
+		remove.innerHTML = '<span class="material-icons" aria-hidden="true">delete</span>';
+		remove.onclick = () => {
+			URL.revokeObjectURL(url);
+			resultUrls.splice(i, 1);
+			renderGallery();
+			if (resultUrls.length) {
+				id("thumbImg").style.display = '';
+				id("thumbImg").src = resultUrls[resultUrls.length - 1];
+			} else {
+				id("thumbImg").removeAttribute('src');
+				id("thumbImg").style.display = 'none';
+			}
+			if (!resultUrls.length) closePhotoModal();
+		};
+		item.appendChild(remove);
+
+		gallery.appendChild(item);
+	}
+}
+
+function openPhotoModal() {
+	if (!resultUrls.length) return;
+	renderGallery();
 	id("photoModal").classList.add('open');
+	const gallery = id("photoGallery");
+	gallery.scrollTop = gallery.scrollHeight;
 }
 
 function closePhotoModal() {
 	id("photoModal").classList.remove('open');
-	id("photoModalImg").src = '';
+	id("photoGallery").innerHTML = '';
 }
 
 id('photoModalClose').onclick = closePhotoModal;

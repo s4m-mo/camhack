@@ -16,8 +16,8 @@
           <div class="settings-menu" id="settingsMenu" role="menu">
             <label class="settings-label" for="opSelect">Operation</label>
             <select class="op-select" id="opSelect" name="op" aria-label="Operation">
-              <option value="blink" selected>blink</option>
-              <option value="average">average</option>
+              <option value="blink" selected>Blink</option>
+              <option value="average">Average</option>
             </select>
             <label class="settings-toggle" for="torchToggle">
               <span class="settings-label">Flashing</span>
@@ -32,7 +32,7 @@
       <div class="viewfinder" id="viewfinder">
         <div class="reveal-text" id="revealText">Did you really think we'd implement 0.6x properly?</div>
         <video id="video" autoplay playsinline muted></video>
-        <span class="placeholder" id="placeholder">Camera Preview</span>
+        <span class="placeholder" id="placeholder">Tap to Start</span>
         <div class="focus-ring" id="focusRing"></div>
         <div class="zoom-bar" id="zoomBar">
           <button class="zoom-btn" data-z="0.6">0.6x</button>
@@ -64,7 +64,7 @@
     <div class="modal" id="photoModal" role="dialog" aria-modal="true" aria-label="Photo">
       <div class="modal-backdrop" id="photoModalBackdrop"></div>
       <div class="modal-content">
-        <img class="modal-img" id="photoModalImg" alt="" />
+        <div class="modal-img" id="photoGallery" style="display: flex; flex-direction: column; align-items: center; gap: 12px; max-height: 85dvh; overflow-y: auto; padding: 4px;"></div>
         <button class="modal-close icon-btn" id="photoModalClose" aria-label="Close"><span class="material-icons" aria-hidden="true">close</span></button>
       </div>
     </div>

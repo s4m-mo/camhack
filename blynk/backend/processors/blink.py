@@ -31,7 +31,6 @@ MATCH_DISTANCE = 0.15
 EYE_KEYPOINT_INDICES = (0, 1)
 EYE_WINDOW_WIDTH_RATIO = 0.25
 EYE_WINDOW_HEIGHT_RATIO = 0.2
-EYE_PATCH_DIR = Path(__file__).resolve().parent.parent / "logging" / "eye_patches"
 EYE_PATCH_PAD = 0.2
 MIN_WINDOW_SIZE = 100
 LOGGER = logging.getLogger(__name__)
@@ -187,37 +186,6 @@ def padded_window(window: Box, image_size: tuple[int, int]) -> Box:
     return left, top, right, bottom
 
 
-def eye_patch_path(
-    image_index: int,
-    detection_index: int,
-    eye_index: int,
-    closed: bool,
-    probability: float,
-) -> Path:
-    EYE_PATCH_DIR.mkdir(parents=True, exist_ok=True)
-    return EYE_PATCH_DIR / (
-        f"frame{image_index:03d}_face{detection_index:02d}_eye{eye_index}"
-        f"_{'closed' if closed else 'open'}_{probability:.3f}.png"
-    )
-
-
-def save_eye_patch(
-    image: Image.Image,
-    window: Box,
-    image_index: int,
-    detection_index: int,
-    eye_index: int,
-    closed: bool,
-    probability: float,
-) -> tuple[Image.Image, Box]:
-    padded = padded_window(window, image.size)
-    path = eye_patch_path(image_index, detection_index, eye_index, closed, probability)
-    patch = image.crop(padded)
-    patch.save(path)
-    LOGGER.debug("Saved eye patch %s", path)
-    return patch, padded
-
-
 def analyse_eyes(
     image: Image.Image,
     detections: list[Any],
@@ -240,15 +208,8 @@ def analyse_eyes(
             detection_score = 0.0
             for eye_index, window in enumerate(windows):
                 closed, probability = classifier.predict_closed(bgr, window)
-                patch, padded = save_eye_patch(
-                    image,
-                    window,
-                    image_index,
-                    detection_index,
-                    eye_index,
-                    closed,
-                    probability,
-                )
+                padded = padded_window(window, image.size)
+                patch = image.crop(padded)
                 samples.append(
                     {
                         "face_id": face_ids[detection_index],
@@ -390,8 +351,6 @@ def process(images: list[Image.Image]) -> Image.Image:
         raise ValueError("At least one image is required")
 
     LOGGER.info("Processing %d image(s)", len(images))
-    LOGGER.info("Writing eye patches to %s", EYE_PATCH_DIR)
-    EYE_PATCH_DIR.mkdir(parents=True, exist_ok=True)
     face_centres: FaceCentres = {}
     detections_by_frame: dict[int, list[Any]] = {}
     face_ids_by_frame: FaceIds = {}

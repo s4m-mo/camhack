@@ -29,10 +29,14 @@
  * ```
  */
 async function processImages(images, op) {
+  const t0 = performance.now();
   const body = new FormData();
   images.forEach(image => body.append('images', image))
+  console.log('processImages FormData:', (performance.now() - t0).toFixed(1), 'ms');
 
+  const t1 = performance.now();
   const response = await fetch(`/processImages?op=${op}`, { method: 'POST', body })
+  console.log('processImages fetch:', (performance.now() - t1).toFixed(1), 'ms');
 
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
@@ -44,5 +48,8 @@ async function processImages(images, op) {
     throw new Error(`Expected an image response, got ${contentType ?? 'no content type'}`)
   }
 
-  return response.blob()
+  const t2 = performance.now();
+  const blob = await response.blob();
+  console.log('processImages blob:', (performance.now() - t2).toFixed(1), 'ms');
+  return blob;
 }

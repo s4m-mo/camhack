@@ -1,8 +1,9 @@
+import logging
 from io import BytesIO
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
@@ -14,6 +15,7 @@ PROJECT_DIR = BASE_DIR.parent
 CLIENT_DIR = PROJECT_DIR / "client"
 SSL_CERTFILE = PROJECT_DIR / "server.crt"
 SSL_KEYFILE = PROJECT_DIR / "server.key"
+LOGGER = logging.getLogger(__name__)
 
 app = FastAPI()
 app.add_middleware(
@@ -34,6 +36,7 @@ async def process_images(
     images: list[UploadFile],
     op: str
 ):
+    LOGGER.debug("Processing started")
     if not images:
         raise HTTPException(status_code=400, detail="At least one image is required")
 
@@ -52,7 +55,7 @@ async def process_images(
     processor = PROCESSORS.get(op)
 
     output = BytesIO()
-    processor(loaded).save(output, format="PNG")
+    processor(loaded).save(output, format="PNG", compress_level=9)
     return Response(content=output.getvalue(), media_type="image/png")
 
 
