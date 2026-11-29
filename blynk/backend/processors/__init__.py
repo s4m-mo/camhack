@@ -1,5 +1,4 @@
-from . import avg
-from . import blink
+from . import avg, blink
 
 PROCESSORS = {
     "average": avg.process,
