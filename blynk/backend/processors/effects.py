@@ -10,7 +10,7 @@ from .eye import eye_windows, padded_window
 LOGGER = logging.getLogger(__name__)
 
 REDACTION_BAR_HEIGHT_RATIO = 0.3
-Z_APPLY_PROBABILITY = 0.4
+Z_APPLY_PROBABILITY = 0.3
 Z_MIN_CLOSED_PROBABILITY = 0.9
 Z_COUNT = 3
 Z_COLOUR = "blue"
@@ -22,6 +22,15 @@ Z_GROWTH_RATIO = 0.02
 Z_STEP_X_RATIO = 0.08
 Z_STEP_Y_RATIO = 0.12
 Z_ZIGZAG_RATIO = 0.03
+
+ARC_APPLY_PROBABILITY = 0.3
+ARC_COUNT = 2
+ARC_COLOUR = "red"
+ARC_STROKE_WIDTH_RATIO = 0.02
+ARC_FIRST_RADIUS_RATIO = 0.12
+ARC_RADIUS_STEP_RATIO = 0.09
+ARC_START_ANGLE = 180
+ARC_END_ANGLE = 270
 
 
 def faces_with_blinks(samples: list[EyeSample]) -> set[int]:
@@ -83,11 +92,6 @@ def redact_unblinking_eyes(
 
 
 def draw_sleep_zs(context: FaceEffectContext) -> bool:
-    if context.face_id not in faces_with_confident_blinks(context.samples):
-        return False
-    if random.random() >= Z_APPLY_PROBABILITY:
-        return False
-
     box = context.detection.bounding_box
     image_width, image_height = context.image.size
     start_x = min(
@@ -120,7 +124,52 @@ def draw_sleep_zs(context: FaceEffectContext) -> bool:
     return True
 
 
-FACE_EFFECTS: tuple[FaceEffect, ...] = (draw_sleep_zs,)
+def draw_sound_arcs(context: FaceEffectContext) -> bool:
+    box = context.detection.bounding_box
+    centre_x = round(box.origin_x)
+    centre_y = round(box.origin_y)
+    size = min(box.width, box.height)
+    stroke_width = max(1, round(size * ARC_STROKE_WIDTH_RATIO))
+    draw = ImageDraw.Draw(context.image)
+
+    for index in range(ARC_COUNT):
+        radius = max(
+            stroke_width,
+            round(size * (ARC_FIRST_RADIUS_RATIO + ARC_RADIUS_STEP_RATIO * index)),
+        )
+        bounds = (
+            centre_x - radius,
+            centre_y - radius,
+            centre_x + radius,
+            centre_y + radius,
+        )
+        draw.arc(
+            bounds,
+            start=ARC_START_ANGLE,
+            end=ARC_END_ANGLE,
+            fill=ARC_COLOUR,
+            width=stroke_width,
+        )
+
+    return True
+
+
+FACE_EFFECTS: tuple[tuple[FaceEffect, float], ...] = (
+    (draw_sleep_zs, Z_APPLY_PROBABILITY),
+    (draw_sound_arcs, ARC_APPLY_PROBABILITY),
+)
+
+
+def choose_face_effect(context: FaceEffectContext) -> FaceEffect | None:
+    if context.face_id not in faces_with_confident_blinks(context.samples):
+        return None
+
+    roll = random.random()
+    for effect, probability in FACE_EFFECTS:
+        if roll < probability:
+            return effect
+        roll -= probability
+    return None
 
 
 def apply_face_effects(
@@ -137,12 +186,14 @@ def apply_face_effects(
             face_id=face_ids[detection_index],
             samples=samples,
         )
-        for effect in FACE_EFFECTS:
-            if effect(context):
-                applied += 1
-                LOGGER.debug(
-                    "Applied %s to face_id=%s",
-                    effect.__name__,
-                    context.face_id,
-                )
+        effect = choose_face_effect(context)
+        if effect is None:
+            continue
+        if effect(context):
+            applied += 1
+            LOGGER.debug(
+                "Applied %s to face_id=%s",
+                effect.__name__,
+                context.face_id,
+            )
     return applied

@@ -1,4 +1,5 @@
 import logging
+import random
 from functools import lru_cache
 from threading import Lock
 from typing import Any
@@ -6,7 +7,7 @@ from typing import Any
 import cv2
 import numpy as np
 from ai_edge_litert.interpreter import Interpreter
-from PIL import Image
+from PIL import Image, ImageEnhance
 
 from .blink_types import Box, EyeSample
 
@@ -18,6 +19,8 @@ EYE_WINDOW_WIDTH_RATIO = 0.25
 EYE_WINDOW_HEIGHT_RATIO = 0.2
 EYE_PATCH_PAD = 0.2
 MIN_WINDOW_SIZE = 100
+PATCH_HUE_SHIFT = 180
+PATCH_CONTRAST_RANGE = (0.9, 1.1)
 
 
 class EyeStateClassifier:
@@ -231,7 +234,12 @@ def most_different_patch(
 
 
 def transform_patch(patch: Image.Image) -> Image.Image:
-    return patch
+    hue_shift = random.randint(-PATCH_HUE_SHIFT, PATCH_HUE_SHIFT)
+    hue, saturation, value = patch.convert("HSV").split()
+    hue = hue.point(lambda channel: (channel + hue_shift) % 256)
+    shifted = Image.merge("HSV", (hue, saturation, value)).convert("RGB")
+    contrast = random.uniform(*PATCH_CONTRAST_RANGE)
+    return ImageEnhance.Contrast(shifted).enhance(contrast)
 
 
 def patch_open_eyes(
