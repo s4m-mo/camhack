@@ -5,8 +5,8 @@ let currentCameraIndex = 0;
 let operationQueue = Promise.resolve();
 let touching = false;
 
-const MIN_PHOTOS = 40;
-const WAIT_TIME = 80;
+const MIN_PHOTOS = 30;
+const WAIT_TIME = 70;
 const STROBE_TIME = 150;
 
 const id = (n) => document.getElementById(n);
@@ -88,8 +88,8 @@ function blink() {
 	screenFlash.classList.add('flash');
 }
 
-window.onmousedown = () => touching = true;
-window.onmouseup = () => touching = false;
+window.onmousedown = () => { console.log("!!"); touching = true }
+window.onmouseup = () => { console.log("!"); touching = false };
 
 id("screenFlash").addEventListener('animationend', () => screenFlash.classList.remove('flash'));
 
@@ -113,50 +113,43 @@ id('zoomBar').onclick = (e) => {
 	video.style.setProperty('--zoom', e.target.dataset.z);
 };
 
-id('shutterBtn').onclick = guardCb(async () => {
-	if (capturing) return;
-	capturing = true;
+id('shutterBtn').onmousedown = guardCb(async () => {
+	let torchInterval = null;
 	try {
-		await queueOperation(async () => {
-			let torchInterval = null;
-			try {
-				id("captureIndicator").classList.add('active');
-				id("captureIndicator").querySelector('.material-icons').classList.add('spin');
-				blink();
+		id("captureIndicator").classList.add('active');
+		id("captureIndicator").querySelector('.material-icons').classList.add('spin');
+		blink();
 
-				await torch(true);
-				if (id("torchToggle").checked) {
-					let on = false;
-					torchInterval = setInterval(() => {
-						on = !on
-						torch(on);
-					}, STROBE_TIME);
-				}
+		await torch(true);
+		if (id("torchToggle").checked) {
+			let on = false;
+			torchInterval = setInterval(() => {
+				on = !on
+				torch(on);
+			}, STROBE_TIME);
+		}
 
-				const photos = [];
-				let i = 0;
-				while (touching || i++ < MIN_PHOTOS) {
-					photos.push(new File([await capture()], `photo${i}`));
-					await wait(WAIT_TIME);
-				}
+		const photos = [];
+		let i = 0;
+		while (i++ < MIN_PHOTOS || touching) {
+			photos.push(new File([await capture()], `photo${i}`));
+			await wait(WAIT_TIME);
+			console.log("cap")
+		}
 
-				if (torchInterval !== null) clearInterval(torchInterval);
-				await wait(WAIT_TIME);
-				id("captureLabel").textContent = "Processing…";
-				await torch(false);
-				resultUrls.push(URL.createObjectURL(await processImages(photos, id('opSelect')?.value || 'average')));
-				id("thumbImg").style.display = '';
-				id("thumbImg").src = resultUrls[resultUrls.length - 1];
-			} finally {
-				if (torchInterval !== null) clearInterval(torchInterval);
-				await torch(false);
-				id("captureIndicator").classList.remove('active');
-				id("captureIndicator").querySelector('.material-icons').classList.remove('spin');
-				id("captureLabel").textContent = "Capturing…";
-			}
-		});
+		if (torchInterval !== null) clearInterval(torchInterval);
+		await wait(WAIT_TIME);
+		id("captureLabel").textContent = "Processing…";
+		await torch(false);
+		resultUrls.push(URL.createObjectURL(await processImages(photos, id('opSelect')?.value || 'average')));
+		id("thumbImg").style.display = '';
+		id("thumbImg").src = resultUrls[resultUrls.length - 1];
 	} finally {
-		capturing = false;
+		if (torchInterval !== null) clearInterval(torchInterval);
+		await torch(false);
+		id("captureIndicator").classList.remove('active');
+		id("captureIndicator").querySelector('.material-icons').classList.remove('spin');
+		id("captureLabel").textContent = "Capturing…";
 	}
 });
 
