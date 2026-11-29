@@ -88,8 +88,9 @@ function blink() {
 	screenFlash.classList.add('flash');
 }
 
-window.onmousedown = () => { console.log("!!"); touching = true }
-window.onmouseup = () => { console.log("!"); touching = false };
+window.ontouchdown = () => { console.log("!!"); touching = true }
+window.ontouchcancel = () => { console.log("!"); touching = false };
+window.ontouchend = () => { console.log("!"); touching = false };
 
 id("screenFlash").addEventListener('animationend', () => screenFlash.classList.remove('flash'));
 
