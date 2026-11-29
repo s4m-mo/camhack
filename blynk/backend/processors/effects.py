@@ -1,4 +1,5 @@
 import logging
+import random
 from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
@@ -9,6 +10,8 @@ from .eye import eye_windows, padded_window
 LOGGER = logging.getLogger(__name__)
 
 REDACTION_BAR_HEIGHT_RATIO = 0.3
+Z_APPLY_PROBABILITY = 0.4
+Z_MIN_CLOSED_PROBABILITY = 0.9
 Z_COUNT = 3
 Z_COLOUR = "blue"
 Z_STROKE_WIDTH = 1
@@ -28,6 +31,14 @@ def faces_with_blinks(samples: list[EyeSample]) -> set[int]:
 def faces_without_blinks(samples: list[EyeSample]) -> set[int]:
     all_faces = {sample["face_id"] for sample in samples}
     return all_faces - faces_with_blinks(samples)
+
+
+def faces_with_confident_blinks(samples: list[EyeSample]) -> set[int]:
+    return {
+        sample["face_id"]
+        for sample in samples
+        if sample["closed"] and sample["probability"] >= Z_MIN_CLOSED_PROBABILITY
+    }
 
 
 def redact_unblinking_eyes(
@@ -72,7 +83,9 @@ def redact_unblinking_eyes(
 
 
 def draw_sleep_zs(context: FaceEffectContext) -> bool:
-    if context.face_id not in faces_with_blinks(context.samples):
+    if context.face_id not in faces_with_confident_blinks(context.samples):
+        return False
+    if random.random() >= Z_APPLY_PROBABILITY:
         return False
 
     box = context.detection.bounding_box

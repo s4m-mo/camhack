@@ -2,6 +2,7 @@ let ready = false;
 let capturing = false;
 let cameras = [];
 let currentCameraIndex = 0;
+let operationQueue = Promise.resolve();
 
 const N_PHOTOS = 40;
 const WAIT_TIME = 80;
@@ -10,6 +11,11 @@ const STROBE_TIME = 150;
 const id = (n) => document.getElementById(n);
 const guardCb = (fn) => async (...args) => { try { return await fn(...args) } catch (e) { alert(e.message) } };
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const queueOperation = (fn) => {
+	const result = operationQueue.then(fn);
+	operationQueue = result.catch(() => {});
+	return result;
+};
 
 const video = id('video');
 const placeholder = id('placeholder');
@@ -19,6 +25,26 @@ const resultUrls = [];
 const MAX_EDGE = 1280;
 let videoTrack = null;
 id("thumbImg").style.display = 'none';
+
+function waitForVideoFrame() {
+	return new Promise((resolve, reject) => {
+		if (video.readyState >= 2 && video.videoWidth > 0) return resolve();
+		const onLoaded = () => { cleanup(); resolve(); };
+		const onError = () => { cleanup(); reject(new Error('Camera stream failed to start')); };
+		const cleanup = () => {
+			video.removeEventListener('loadeddata', onLoaded);
+			video.removeEventListener('error', onError);
+		};
+		video.addEventListener('loadeddata', onLoaded);
+		video.addEventListener('error', onError);
+	});
+}
+
+function updateMirroring() {
+	const facingMode = videoTrack?.getSettings().facingMode;
+	const mirrored = facingMode ? facingMode === 'user' : /front|user|selfie/i.test(videoTrack?.label || '');
+	video.classList.toggle('mirrored', mirrored);
+}
 
 window.onerror = (e) => {
 	alert("err!");
@@ -31,6 +57,7 @@ document.body.addEventListener("click", async () => {
   const s = await navigator.mediaDevices?.getUserMedia({ video: { facingMode: 'environment' } })
   video.srcObject = s;
   videoTrack = s.getVideoTracks()[0];
+  updateMirroring();
   placeholder.style.display = 'none';
 
   document.body.requestFullscreen();
@@ -39,7 +66,9 @@ document.body.addEventListener("click", async () => {
 });
 
 async function torch(state) {
-	await videoTrack?.applyConstraints({ advanced: [{ torch: state }] });
+	try {
+		await videoTrack?.applyConstraints({ advanced: [{ torch: state }] });
+	} catch {}
 }
 
 async function capture() {
@@ -77,45 +106,52 @@ id('zoomBar').onclick = (e) => {
 	if (!e.target.dataset.z) return;
 	document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active'));
 	e.target.classList.add('active');
-	video.style.transform = `scale(${e.target.dataset.z})`;
+	video.style.setProperty('--zoom', e.target.dataset.z);
 };
 
 id('shutterBtn').onclick = guardCb(async () => {
 	if (capturing) return;
 	capturing = true;
-	let torchInterval = null;
+	try {
+		await queueOperation(async () => {
+			let torchInterval = null;
+			try {
+				id("captureIndicator").classList.add('active');
+				id("captureIndicator").querySelector('.material-icons').classList.add('spin');
+				blink();
 
-	id("captureIndicator").classList.add('active');
-	id("captureIndicator").querySelector('.material-icons').classList.add('spin');
-	blink();
+				await torch(true);
+				if (id("torchToggle").checked) {
+					let on = false;
+					torchInterval = setInterval(() => {
+						on = !on
+						torch(on);
+					}, STROBE_TIME);
+				}
 
-	torch(true);
-	if (id("torchToggle").checked) {
-		let on = false;
-		torchInterval = setInterval(() => {
-			on = !on
-			torch(on);
-		}, STROBE_TIME);
+				const photos = [];
+				for (let i = 0; i < N_PHOTOS; i++) {
+					photos.push(new File([await capture()], `photo${i}`));
+					await wait(WAIT_TIME);
+				}
+
+				if (torchInterval !== null) clearInterval(torchInterval);
+				await wait(WAIT_TIME);
+				id("captureLabel").textContent = "Processing…";
+				resultUrls.push(URL.createObjectURL(await processImages(photos, id('opSelect')?.value || 'average')));
+				id("thumbImg").style.display = '';
+				id("thumbImg").src = resultUrls[resultUrls.length - 1];
+			} finally {
+				if (torchInterval !== null) clearInterval(torchInterval);
+				await torch(false);
+				id("captureIndicator").classList.remove('active');
+				id("captureIndicator").querySelector('.material-icons').classList.remove('spin');
+				id("captureLabel").textContent = "Capturing…";
+			}
+		});
+	} finally {
+		capturing = false;
 	}
-
-	const photos = [];
-	for (let i = 0; i < N_PHOTOS; i++) {
-		photos.push(new File([await capture()], `photo${i}`));
-		await wait(WAIT_TIME);
-	}
-
-	if (torchInterval !== null) clearInterval(torchInterval);
-	await wait(WAIT_TIME);
-	torch(false);
-
-	id("captureLabel").textContent = "Processing…";
-	resultUrls.push(URL.createObjectURL(await processImages(photos, id('opSelect')?.value || 'average')));
-	id("thumbImg").style.display = '';
-	id("thumbImg").src = resultUrls[resultUrls.length - 1];
-	id("captureIndicator").classList.remove('active');
-	id("captureIndicator").querySelector('.material-icons').classList.remove('spin');
-	id("captureLabel").textContent = "Capturing…";
-	capturing = false;
 });
 
 function showFlashModal() {
@@ -205,15 +241,19 @@ async function loadCameras() {
     currentCameraIndex = cameras.findIndex(c => c.deviceId === currentDeviceId);
     if (currentCameraIndex === -1) currentCameraIndex = 0;
   }
-  select.onchange = () => switchCamera(select.value);
+  select.onchange = guardCb(async () => { await switchCamera(select.value); });
 }
 
 async function switchCamera(deviceId) {
-  videoTrack?.stop();
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId } } });
-  video.srcObject = stream;
-  videoTrack = stream.getVideoTracks()[0];
-  await loadCameras();
+  await queueOperation(async () => {
+    videoTrack?.stop();
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId } } });
+    video.srcObject = stream;
+    videoTrack = stream.getVideoTracks()[0];
+    updateMirroring();
+    await waitForVideoFrame();
+    await loadCameras();
+  });
 }
 
 document.addEventListener('click', (e) => {
@@ -233,8 +273,8 @@ id('settingsBtn').addEventListener('click', (e) => {
 	id('settingsBtn').setAttribute('aria-expanded', String(open));
 });
 
-document.querySelector('.flip-btn').addEventListener('click', async () => {
+document.querySelector('.flip-btn').addEventListener('click', guardCb(async () => {
 	if (cameras.length <= 1) return;
 	currentCameraIndex = (currentCameraIndex + 1) % cameras.length;
 	await switchCamera(cameras[currentCameraIndex].deviceId);
-});
+}));
